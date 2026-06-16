@@ -166,7 +166,7 @@ export const conversationMarkAsRead = async (io, socket, data) =>
 
 export const conversationSendMesage = async (io, socket, data) => {
     try{
-        const { conversationId, friendId, content } = data;
+        const { conversationId, friendId, content, clientMessageId } = data;
         const userId = socket.userId;
         const user = socket.user;
         const friendship = await Friendship.findOne({
@@ -181,11 +181,20 @@ export const conversationSendMesage = async (io, socket, data) => {
             return;
         }
         const conversation = await Conversation.findById(conversationId);
-        if(!conversation)
-        {
+        if(!conversation){
             socket.emit("conversation:send-message:error", {error: "No conversation found"})
             return;
         }
+
+        if(clientMessageId){
+            const key = `idempotency:${userId}:${clientMessageId}`;
+            const exists = await RedisService.client.get(key);
+            if(exists){
+                socket.emit("conversation:new-message", JSON.parse(exists));
+                return;
+    }
+    await RedisService.client.set(key, JSON.stringify({ duplicate: true }), { EX: 60 });
+}
         console.log("conversation._id:", conversation._id, "conversation.id:", conversation.id);
         const message = new Message({
             conversation: conversation.id, 
@@ -193,7 +202,6 @@ export const conversationSendMesage = async (io, socket, data) => {
             content, 
         })
         await message.save();
-
         const currentUnreadCount = conversation.unreadCounts.get(friendId) || 0;
         conversation.unreadCounts.set(friendId, currentUnreadCount + 1);
         await conversation.save();
@@ -207,6 +215,10 @@ export const conversationSendMesage = async (io, socket, data) => {
             content, 
             createdAt: message.createdAt, 
             read: message.read,
+        }
+        if(clientMessageId) {
+            const key = `idempotency:${userId}:${clientMessageId}`;
+            await RedisService.client.set(key, JSON.stringify({ conversationId: conversation.id, message: messageData }), { EX: 60 });
         }
 
         const updatedConversation = await Conversation.findById(conversationId);

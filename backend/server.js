@@ -2,6 +2,7 @@ import dotenv from "dotenv"
 dotenv.config();
 
 import express from "express";
+import rateLimit from "express-rate-limit";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import http from "http";
@@ -23,6 +24,7 @@ const httpServer = http.createServer(app);
 //says run cors on every request
 //running cors basically says, hey browser, its ok to allow this frontend to access the backend, 
 // even if they are on different origins.
+
 app.use(cors(
     {
         origin: process.env.CLIENT_ORIGIN, 
@@ -31,14 +33,25 @@ app.use(cors(
 ))
 //crost origin resource sharing, how we protect the backend from 
 //unwanted access. only fronted get access to backend, not other websites.
+
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // max 100 requests per IP per 15 minutes
+    message: { message: "Too many requests, please try again later" }
+});
+
+app.use("/api", limiter);
+
 app.use(cookieParser()); //so backend uses cookies
 
 app.use(express.json()); //so backend can understand json in the body of requests
 
 //routes
+app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes)
 app.use("/api/conversations", messageRoutes);
+
 const io = new Server(httpServer, {
     cors: {
         origin: process.env.CLIENT_ORIGIN,

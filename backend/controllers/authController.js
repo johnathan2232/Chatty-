@@ -88,6 +88,7 @@ class AuthController
                 //sends a POST request to localhost:4000/api/something. Your browser would automatically attach the Chatty cookie to that request. 
                 //sameSite: "strict" blocks this because the cookie only gets sent when the request originates from your own domain, not from a 
                 //third party site.
+                sameSite: process.env.NODE_ENV === "development" ? "strict" : "none",
 
                 maxAge: 7 * 24 * 60 * 60 * 1000, //7 days
             })
@@ -145,7 +146,11 @@ class AuthController
     static async logout(req, res)
 {
     try {
-        res.clearCookie("jwt");
+        res.clearCookie("jwt", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV !== "development",
+        sameSite: process.env.NODE_ENV === "development" ? "strict" : "none",
+});
         res.status(200).json({message: "Logged out successfully"});
     } catch(error) {
         console.error("Logout error", error);

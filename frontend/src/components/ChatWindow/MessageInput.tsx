@@ -3,7 +3,7 @@ import { useAuthStore } from "../../stores/authStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useSocketCOntext } from "../../contexts/socketContext";
 import { useRef, useState } from "react";
-
+import { nanoid } from "nanoid";
 const MessageInput: React.FC = () =>
 {
     const { user } = useAuthStore();
@@ -36,6 +36,7 @@ const MessageInput: React.FC = () =>
             userId: user.id,
             friendId: selectedConversation.friend.id,
             content: message.trim(),
+            clientMessageId: nanoid,
         })
         setMessage('');
 
